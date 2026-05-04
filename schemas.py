@@ -1,18 +1,51 @@
-from pydantic import BaseModel, ConfigDict, Field
+from datetime import datetime
 
-class PostBase(BaseModel):
-    title:str = Field(min_length=1, max_length=100)
-    content:str = Field(min_length=1)
-    author:str = Field(min_length=1, max_length=50)
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-class PostCreate(PostBase):
+
+class UserBase(BaseModel):
+    username: str = Field(min_length=1, max_length=50)
+    email: EmailStr = Field(max_length=120)
+
+
+class UserCreate(UserBase):
     pass
 
+
+class UserResponse(UserBase):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    image_file: str | None
+    image_path: str
+
+
+class UserUpdate(UserBase):
+    username: str | None = Field(default=None, min_length=1, max_length=50)
+    email: EmailStr | None = Field(default=None, max_length=120)
+    image_file: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class PostBase(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    content: str = Field(min_length=1)
+
+
+class PostCreate(PostBase):
+    user_id: int  # temporary
+
+
+class PostUpdate(PostBase):
+    title: str | None = Field(default=None, min_length=1, max_length=100)
+    content: str | None = Field(default=None, min_length=1)
+
+
 class PostResponse(PostBase):
-    #from_attributes=True allows a model to be initialized 
-   # directly from an arbitrary Python object (like a database model) 
-    #instead of just a dictionary
+    # from_attributes=True allows a model to be initialized
+   # directly from an arbitrary Python object (like a database model)
+    # instead of just a dictionary
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    date_posted: str
+    date_posted: datetime
+    user_id: int
+    author: UserResponse
