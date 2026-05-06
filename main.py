@@ -1,76 +1,63 @@
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import FastAPI, HTTPException, Request, status, Depends
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from schemas import PostCreate, PostResponse
+from schemas import PostCreate, PostResponse, UserCreate, UserResponse, PostUpdate
+from typing import Annotated
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+import models
+from database import Base, engine, get_db
+from routers import posts, users
+
+Base.metadata.create_all(bind=engine)
+
 
 app = FastAPI()
 app.mount("/static", StaticFiles(directory="static"),name="static")
+app.mount("/media", StaticFiles(directory="media"), name="media")
 
-posts: list[dict] = [
-    {
-        "id": 1,
-        "author": "Corey Schafer",
-        "title": "FastAPI is Awesome",
-        "content": "This framework is really easy to use and super fast.",
-        "date_posted": "April 20, 2025",
-    },
-    {
-        "id": 2,
-        "author": "Jane Doe",
-        "title": "Python is Great for Web Development",
-        "content": "Python is a great language for web development, and FastAPI makes it even better.",
-        "date_posted": "April 21, 2025",
-    },
-]
 
 templates = Jinja2Templates(directory="templates")
+user_not_found = "User not found"
+
+app.include_router(posts.router, prefix="/api", tags=["Posts"])
+app.include_router(users.router, prefix="/api", tags=["Users"])
 
 # web routes
 @app.get("/", include_in_schema=False, name="home") #include_in_schema=False hides the endpoint from the api docs
 @app.get("/posts",  include_in_schema=False, name="posts")
-def home(request:Request):
+def home(request:Request, db:Annotated[Session, Depends(get_db)]):
+    result = db.execute(select(models.Post))
+    posts = result.scalars().all()
+    
     return templates.TemplateResponse(request, "home.html", context={"posts":posts,"title":"Home"})
 
 @app.get("/posts/{post_id}", include_in_schema=False,)
-def post_page(request: Request, post_id:int):
-    for post in posts:
-        if post["id"] == post_id:
-            return templates.TemplateResponse(request, "post.html", {"post":post,"title":f"{post['title'][:50]}"})
+def post_page(request: Request, post_id:int, db: Annotated[Session, Depends(get_db)]):
+    result = db.execute(select(models.Post).where(models.Post.id==post_id))
+    post = result.scalars().first()
 
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
+    if not post:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not")
+    
+    return templates.TemplateResponse(request, "post.html", {"post":post,"title":f"{post.title[:50]}"})
+    
+@app.get("/users/{user_id}/posts", include_in_schema=False,)
+def user_posts_page(request:Request, user_id, db:Annotated[Session, Depends(get_db)]):
+    result = db.execute(select(models.User).where(models.User.id == user_id))
+    user = result.scalars().first()
 
-
-
-
-# api routes
-@app.get("/api/posts", response_model=list[PostResponse])
-def get_posts():
-    return posts
-
-@app.get("/api/posts/{post_id}", response_model=PostResponse)
-def get_post_by_id(post_id:int):
-    for post in posts:
-        if post["id"] == post_id:
-            return post
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
-
-@app.post("/api/posts", response_model=PostResponse, status_code=status.HTTP_201_CREATED)
-def create_post(post:PostCreate):
-    new_id = max(p["id"] for p in posts) + 1 if posts else 1
-    new_post = {
-        "id":new_id,
-        "author":post.author,
-        "title":post.title,
-        "content":post.content,
-        "date_posted":"April 13, 2026"
-    }
-
-    posts.append(new_post)
-    return new_post
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail= user_not_found)
+    
+    result = db.execute(select(models.Post).where(models.Post.user_id==user_id))
+    posts = result.scalars().all()
+    return templates.TemplateResponse(request, "user_posts.html", {"posts":posts, "user":user, "title":f"{user.username}"})
+    
 
 
 ## StarletteHTTPException Handler
