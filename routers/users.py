@@ -11,7 +11,7 @@ from sqlalchemy.orm import selectinload # for eager loading
 router = APIRouter()
 user_not_found = "User not found"
 
-@router.post("/users", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def create_user(user:UserCreate, db: Annotated[AsyncSession, Depends(get_db)]):
     result = await db.execute(select(models.User).where(models.User.username == user.username))
     exist = result.scalars().first()
@@ -41,7 +41,7 @@ async def create_user(user:UserCreate, db: Annotated[AsyncSession, Depends(get_d
 
     return new_user
 
-@router.patch("/users/{user_id}", response_model=UserResponse)
+@router.patch("/{user_id}", response_model=UserResponse)
 async def update_user(user_id:int, update_data:UserUpdate, db:Annotated[AsyncSession, Depends(get_db)]):
     result = await db.execute(select(models.User).where(models.User.id==user_id))
 
@@ -75,7 +75,7 @@ async def update_user(user_id:int, update_data:UserUpdate, db:Annotated[AsyncSes
     return user
 
 
-@router.delete("/users", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_user(user_id:int, db:Annotated[AsyncSession, Depends(get_db)]):
 
     user = (await db.execute(select(models.User).where(models.User.id==user_id))).scalars().first()
@@ -87,13 +87,22 @@ async def delete_user(user_id:int, db:Annotated[AsyncSession, Depends(get_db)]):
     await db.commit()
 
 
-@router.get("/users", response_model=list[UserResponse])
-async def get_users(db:Annotated[AsyncSession, Depends(get_db)]):
-    res = await db.execute(select(models.User))
+@router.get("", response_model=list[UserResponse])
+async def get_users(
+    db:Annotated[AsyncSession, Depends(get_db)], 
+    search:str="", 
+    take:int=10, 
+    skip:int=0
+    ):
+    query = (select(models.User))
+    if search:
+        query = query.where(models.User.username.contains(search))
+    query = query.offset(skip).limit(take)
+    res = await db.execute(query)
     return res.scalars().all()
 
 
-@router.get("/users/{user_id}", response_model=UserResponse)
+@router.get("/{user_id}", response_model=UserResponse)
 async def get_user(user_id:int, db: Annotated[AsyncSession, Depends(get_db)]):
     result = await db.execute(select(models.User).where(models.User.id == user_id))
     user = result.scalars().first()
@@ -102,7 +111,7 @@ async def get_user(user_id:int, db: Annotated[AsyncSession, Depends(get_db)]):
     
     return user
 
-@router.get("/users/{user_id}/posts", response_model=list[PostResponse])
+@router.get("/{user_id}/posts", response_model=list[PostResponse])
 async def get_user_posts(user_id:int, db:Annotated[AsyncSession, Depends(get_db)]):
     result = await db.execute(select(models.User).where(models.User.id == user_id))
     user = result.scalars().first()
