@@ -9,20 +9,29 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    pass
+    password: str = Field(min_length=8)
 
 
-class UserResponse(UserBase):
+
+class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
+    username:str
     image_file: str | None
     image_path: str
 
+class UserPrivate(UserResponse):
+    email:EmailStr
 
 class UserUpdate(UserBase):
     username: str | None = Field(default=None, min_length=1, max_length=50)
     email: EmailStr | None = Field(default=None, max_length=120)
     image_file: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
 
 
 class PostBase(BaseModel):
