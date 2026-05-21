@@ -37,8 +37,8 @@ app.mount("/media", StaticFiles(directory="media"), name="media")
 templates = Jinja2Templates(directory="templates")
 user_not_found = "User not found"
 
-app.include_router(posts.router, prefix="/api", tags=["Posts"])
-app.include_router(users.router, prefix="/api", tags=["Users"])
+app.include_router(posts.router, prefix="/api/posts", tags=["Posts"])
+app.include_router(users.router, prefix="/api/users", tags=["Users"])
 
 # web routes
 
